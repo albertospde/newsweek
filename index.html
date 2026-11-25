@@ -28,14 +28,41 @@ button{font-family:inherit;}
 input,textarea,select{font-family:inherit;color:var(--ink);background:var(--input);border:1px solid var(--border);border-radius:6px;}
 input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;}
 
-header{background:var(--head);padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:3px solid var(--accent);}
 .logo-wrap{background:#fff;border-radius:8px;padding:5px 10px;display:inline-flex;}
-header .sub{flex:1;color:#9aa0b8;font-size:11px;font-family:'DM Mono',monospace;text-align:center;min-width:120px;}
-.hbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#ccd;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:12px;}
-.hbtn:hover{background:rgba(255,255,255,.2);}
-.theme-switch{display:flex;gap:2px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:2px;}
-.theme-opt{background:transparent;border:none;border-radius:4px;color:#9aa0b8;font-size:12px;padding:4px 10px;cursor:pointer;}
-:root:not([data-theme="light"]) .theme-opt[data-set="dark"],:root[data-theme="light"] .theme-opt[data-set="light"]{color:#fff;background:rgba(255,255,255,.16);}
+/* Barra unica in alto (come PDE Hub, nov 2026): navigazione a sinistra, solo il menu utente a destra */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;height:50px;padding:0 16px 0 20px;background:rgba(8,13,32,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);}
+:root[data-theme="light"] .topbar{background:rgba(255,255,255,.94);}
+.topbar-nav{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow:hidden;}
+.topbar-title{font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;letter-spacing:.02em;white-space:nowrap;}
+.topbar-title b{color:var(--accent);}
+.topbar-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-right{display:flex;align-items:center;gap:12px;flex-shrink:0;}
+.user-menu-wrap{position:relative;}
+.user-btn{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;transition:color .2s,border-color .2s;}
+.user-btn:hover{color:var(--ink);border-color:var(--accent);}
+.user-btn svg{width:14px;height:14px;fill:currentColor;}
+:root[data-theme="light"] .user-btn{background:#fff;}
+.dropdown{position:absolute;top:calc(100% + 8px);right:0;background:rgba(13,19,52,.97);border:1px solid var(--border);border-radius:12px;min-width:260px;box-shadow:0 16px 40px rgba(0,0,0,.6);overflow:hidden;display:none;z-index:50;}
+:root[data-theme="light"] .dropdown{background:#fff;box-shadow:0 16px 40px rgba(26,45,107,.18);}
+.dropdown.open{display:block;animation:dropIn .2s ease;}
+@keyframes dropIn{from{transform:translateY(-6px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.dropdown-email{padding:12px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);word-break:break-all;}
+.dropdown-item{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:13px;color:var(--ink);cursor:pointer;transition:background .15s;border:none;background:none;width:100%;text-align:left;text-decoration:none;}
+.dropdown-item:hover{background:rgba(107,127,232,.1);}
+.dropdown-item.danger{color:var(--danger);}
+.dropdown-item.danger:hover{background:rgba(224,108,108,.08);}
+.dropdown-item svg{width:14px;height:14px;fill:currentColor;flex-shrink:0;}
+.dd-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);}
+.dd-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+.theme-switch{display:flex;gap:2px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:2px;}
+.theme-opt{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;border-radius:4px;color:var(--muted);font-size:12px;padding:5px 10px;cursor:pointer;}
+.theme-opt svg{width:13px;height:13px;fill:currentColor;}
+:root:not([data-theme="light"]) .theme-opt[data-set="dark"]{color:#fff;background:rgba(255,255,255,.16);}
+:root[data-theme="light"] .theme-opt[data-set="light"]{color:#fff;background:var(--accent);}
+/* Benvenuto con il logo */
+.home-welcome{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px 20px 16px;max-width:420px;width:100%;margin:0 auto;}
+.home-welcome .hw-txt{font-family:Montserrat,sans-serif;font-size:13px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:#1f6fe5;}
+.home-welcome .pde-logo{font-size:26px;}
 
 main{max-width:1500px;margin:0 auto;padding:20px 24px 60px;display:flex;flex-direction:column;gap:16px;}
 .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;}
@@ -101,7 +128,7 @@ textarea#noteGenerali{width:100%;min-height:90px;padding:10px;font-size:13px;res
 .modal .row{justify-content:flex-end;margin-top:8px;}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--head);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:60;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.35);}
 .toast.err{background:#8b1e1e;}
-@media (max-width:700px){ main{padding:16px;} header{padding:10px 16px;} }
+@media (max-width:720px){ main{padding:16px;} .topbar{padding:0 10px;gap:8px;} .topbar-sub,#userShort{display:none;} .home-welcome .pde-logo{font-size:20px;} }
 </style>
 <script>
 // Tema condiviso con il Hub e le altre app PDE (stessa chiave localStorage)
@@ -112,6 +139,10 @@ textarea#noteGenerali{width:100%;min-height:90px;padding:10px;font-size:13px;res
   window.addEventListener('storage',function(e){ if(e.key==='pde-hub-theme') applica(e.newValue); });
 })();
 </script>
+<script>/* Dentro il PDE Hub (iframe) il menu utente lo ha già la barra del Hub (stesso account, stesso tema) */try{if(window.self!==window.top)document.documentElement.classList.add('pde-in-hub')}catch(e){document.documentElement.classList.add('pde-in-hub')}</script>
+<style>
+.pde-in-hub .user-menu-wrap{display:none!important}
+</style>
 </head>
 <body>
 
@@ -125,17 +156,44 @@ textarea#noteGenerali{width:100%;min-height:90px;padding:10px;font-size:13px;res
   </div>
 </div>
 
-<header>
-  <div class="logo-wrap"><div class="pde-logo" role="img" aria-label="PDE Newsweek" style="font-size:12px"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>NEWSWEEK</span></div><div class="pl-tag"><i class="c0">LANCIO.</i><em>I</em><i class="c1">COPERTINE.</i><em>I</em><i class="c2">VALORE.</i></div></div><div class="pl-wing"></div></div></div>
-  <span class="sub">Novità in uscita nella settimana · calendario lanci BookUp</span>
-  <div class="theme-switch" role="group" aria-label="Tema">
-    <button class="theme-opt" data-set="light" onclick="setTheme('light')">☀ Chiaro</button>
-    <button class="theme-opt" data-set="dark" onclick="setTheme('dark')">☾ Scuro</button>
+<div class="topbar">
+  <div class="topbar-nav">
+    <span class="topbar-title"><b>PDE</b> Newsweek</span>
+    <span class="topbar-sub">· Novità in vendita nella settimana</span>
   </div>
-  <button class="hbtn" onclick="doLogout()">⏏ Esci</button>
-</header>
+  <div class="topbar-right">
+    <div class="user-menu-wrap">
+      <button class="user-btn" onclick="toggleDropdown(event)" aria-haspopup="true">
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+        <span id="userShort">Account</span>
+        <svg viewBox="0 0 24 24" style="width:10px;height:10px"><path d="M7 10l5 5 5-5z"/></svg>
+      </button>
+      <div class="dropdown" id="dropdown">
+        <div class="dropdown-email" id="dropdownEmail"></div>
+        <div class="dd-row"><span class="dd-label">Tema</span><div class="theme-switch" role="group" aria-label="Tema">
+          <button class="theme-opt" data-set="light" onclick="setTheme('light')" title="Versione chiara"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 100 10 5 5 0 000-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.22 5.64l1.42-1.42 2.12 2.12-1.42 1.42zm12.02 12.02l1.42-1.42 2.12 2.12-1.42 1.42zM4.22 18.36l2.12-2.12 1.42 1.42-2.12 2.12zM16.24 6.34l2.12-2.12 1.42 1.42-2.12 2.12z"/></svg>Chiaro</button>
+          <button class="theme-opt" data-set="dark" onclick="setTheme('dark')" title="Versione scura"><svg viewBox="0 0 24 24"><path d="M12.3 22A10 10 0 019.6 2.4a8 8 0 0010 10A10 10 0 0112.3 22z"/></svg>Scuro</button>
+        </div></div>
+        <button class="dropdown-item" onclick="apriPwdModal(); closeDropdown()">
+          <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+          Cambia password
+        </button>
+        <a class="dropdown-item" href="https://albertospde.github.io/pde-hub/">
+          <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          Torna a PDE Hub
+        </a>
+        <button class="dropdown-item danger" onclick="doLogout()">
+          <svg viewBox="0 0 24 24"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+          Esci
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <main>
+  <div class="home-welcome"><span class="hw-txt">Benvenuto in</span><div class="pde-logo" role="img" aria-label="PDE Newsweek"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>NEWSWEEK</span></div><div class="pl-tag"><i class="c0">LANCIO.</i><em>I</em><i class="c1">COPERTINE.</i><em>I</em><i class="c2">VALORE.</i></div></div><div class="pl-wing"></div></div></div>
+
   <section class="card">
     <h2>📅 Settimana di messa in vendita</h2>
     <div class="row">
@@ -184,6 +242,19 @@ textarea#noteGenerali{width:100%;min-height:90px;padding:10px;font-size:13px;res
     <textarea id="noteGenerali" placeholder="Note sul lancio della settimana (restano salvate su questo computer)…"></textarea>
   </section>
 </main>
+
+<div class="modal-bg hidden" id="pwdModal">
+  <div class="modal">
+    <h3>Cambia password</h3>
+    <input type="password" id="pwdNuova" placeholder="Nuova password (almeno 8 caratteri)" autocomplete="new-password">
+    <input type="password" id="pwdConferma" placeholder="Ripeti la nuova password" autocomplete="new-password" onkeydown="if(event.key==='Enter')salvaPwd()">
+    <div class="login-err" id="pwdErr"></div>
+    <div class="row">
+      <button class="btn" onclick="$('pwdModal').classList.add('hidden')">Annulla</button>
+      <button class="btn btn-primary" onclick="salvaPwd()">Salva</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-bg hidden" id="covModal">
   <div class="modal">
@@ -261,6 +332,27 @@ async function doLogin(){
 }
 async function doLogout(){ await sb.auth.signOut(); location.reload(); }
 
+/* ---------------------- Menu utente ---------------------- */
+function toggleDropdown(e){ e.stopPropagation(); $('dropdown').classList.toggle('open'); }
+function closeDropdown(){ $('dropdown').classList.remove('open'); }
+document.addEventListener('click', e => { if (!e.target.closest('.user-menu-wrap')) closeDropdown(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDropdown(); });
+function mostraUtente(user){
+  const email = (user && user.email) || '';
+  const nome = (user && user.user_metadata && (user.user_metadata.nome || user.user_metadata.name)) || email.split('@')[0] || 'Account';
+  $('userShort').textContent = nome.split(/[.\s_]/)[0].replace(/^./, c => c.toUpperCase());
+  $('dropdownEmail').textContent = email;
+}
+function apriPwdModal(){ $('pwdNuova').value = ''; $('pwdConferma').value = ''; $('pwdErr').textContent = ''; $('pwdModal').classList.remove('hidden'); $('pwdNuova').focus(); }
+async function salvaPwd(){
+  const p = $('pwdNuova').value, c = $('pwdConferma').value;
+  if (p.length < 8) { $('pwdErr').textContent = 'La password deve avere almeno 8 caratteri.'; return; }
+  if (p !== c) { $('pwdErr').textContent = 'Le due password non coincidono.'; return; }
+  const { error } = await sb.auth.updateUser({ password: p });
+  if (error) { $('pwdErr').textContent = 'Errore: ' + error.message; return; }
+  $('pwdModal').classList.add('hidden'); toast('Password aggiornata.');
+}
+
 async function avvio(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
@@ -269,6 +361,7 @@ async function avvio(){
     return;
   }
   $('loginScreen').classList.add('hidden');
+  mostraUtente(session.user);
   await caricaCalendario();
 }
 
