@@ -6,6 +6,7 @@
 <title>PDE Newsweek</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://albertospde.github.io/pde-hub/assets/pde-app-logo.css">
+<script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js" data-login="#loginScreen"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
@@ -356,10 +357,8 @@ async function salvaPwd(){
 async function avvio(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
-  if ((session.user.user_metadata || {}).role === 'agente') {
-    document.body.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;"><div><div style="font-size:48px">🔒</div><h2>Accesso non autorizzato</h2><p style="margin:8px 0 20px;color:#8c93b8">Non hai i permessi per accedere a questa applicazione.</p><a href="https://albertospde.github.io/pde-hub/" style="color:#29a9e1">← Torna a PDE Hub</a></div></div>';
-    return;
-  }
+  // chi non è abilitato (es. agenti) vede il popup del kit pde-accesso.js del Hub: qui solo non si caricano i dati
+  if ((session.user.user_metadata || {}).role === 'agente' || (window.PDE_ACCESSO && PDE_ACCESSO.abilitato === false)) return;
   $('loginScreen').classList.add('hidden');
   mostraUtente(session.user);
   await caricaCalendario();
