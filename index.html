@@ -463,6 +463,7 @@ async function caricaLancio(){
       + (esclusi.length ? ` Esclusi ${esclusi.length} titoli di editori nuovi che entrano più avanti (${[...new Set(esclusi.map(x => x.editore))].join(', ')}).` : '');
     render();
     cercaCopertine(false);
+    completaRifornimento();
   } catch (e) {
     st.className = 'status err'; st.textContent = 'Errore nel caricamento: ' + e.message;
   } finally { btn.disabled = false; }
@@ -519,26 +520,90 @@ async function uscitaFineGiro(eans){
 }
 
 /* ---------------------- Novità sbloccate a rifornimento ---------------------- */
-async function aggiungiRifornimento(){
-  const eans = [...new Set(($('eanRifornimento').value.match(/\d{13}/g) || []))]
-    .filter(e => !state.rifornimento.some(r => r.ean === e) && !state.righe.some(r => r.ean === e));
-  if (!eans.length) { toast('Nessun EAN nuovo da aggiungere (servono 13 cifre).', true); return; }
-  const { data, error } = await sb.from('titoli').select('id,ean,titolo,autore,editore_nome,codice_editore,prezzo').in('ean', eans).order('id', { ascending: false });
-  if (error) { toast('Errore: ' + error.message, true); return; }
-  const byEan = {};
-  (data || []).forEach(t => { if (!byEan[t.ean]) byEan[t.ean] = t; });
-  let futuri = new Set();
-  try { if (state.lancio) futuri = await editoriNonAncoraEntrati(state.lancio.vendita); } catch (e) { /* senza elenco: nessuna esclusione */ }
-  const scartati = eans.filter(e => byEan[e] && futuri.has(normCodEd(byEan[e].codice_editore)));
-  if (scartati.length) toast(`Non aggiunti (editore nuovo che entra più avanti): ${scartati.map(e => `${e} ${byEan[e].editore_nome || ''}`).join(', ')}`, true, 8000);
-  eans.filter(e => !scartati.includes(e)).forEach(e => {
-    const t = byEan[e] || {};
-    state.rifornimento.push({ ean: e, titolo: t.titolo || '', autore: t.autore || '', editore: t.editore_nome || '', prezzo: Number(t.prezzo || 0), nota: '' });
+// EAN dal testo incollato: accetta trattini, più EAN attaccati e numeri di riga davanti
+function estraiEan(testo){
+  const out = [];
+  (String(testo).replace(/[-\u2010-\u2015]/g, '').match(/\d{13,}/g) || []).forEach(n => {
+    out.push(...(n.length % 13 === 0 ? n.match(/\d{13}/g) : n.match(/97[89]\d{10}/g) || []));
   });
-  const nonTrovati = eans.filter(e => !byEan[e]);
+  return [...new Set(out)];
+}
+
+// Dati di un titolo da tutte le anagrafiche: "titoli" ha solo i titoli dei giri e a volte è incompleta.
+// Ogni campo vuoto si completa con la fonte successiva. Le tabelle msg_* sono leggibili solo da Amministratori/Responsabili.
+async function cercaAnagrafica(eans){
+  const FONTI = [
+    ['titoli', 'ean,titolo,autore,editore:editore_nome,codice_editore,prezzo', 'id'],
+    ['lanci_settimanali', 'ean,titolo,autore,editore,codice_editore,prezzo', 'id'],
+    ['titoli_novita', 'ean,titolo,autore,editore,prezzo', 'created_at'],
+    ['titoli_manuali', 'ean,titolo,autore,editore:editore_nome,codice_editore:editore_codice,prezzo', 'created_at'],
+    ['msg_prenotato_titoli', 'ean,titolo,autore,editore:editore_des,codice_editore:editore_cod', 'data'],
+    ['msg_titoli', 'ean,titolo,editore,codice_editore,prezzo:prezzo_copertina', 'ean'],
+  ];
+  const byEan = {};
+  for (let i = 0; i < eans.length; i += 100) {
+    const parte = eans.slice(i, i + 100);
+    const esiti = await Promise.all(FONTI.map(([tab, campi, ordine]) =>
+      selectTutto(() => sb.from(tab).select(campi).in('ean', parte).order(ordine, { ascending: false }))
+        .catch(e => { if (tab === 'titoli') throw e; console.warn('Anagrafica ' + tab, e); return []; })));
+    esiti.flat().forEach(r => {
+      const t = byEan[r.ean] || (byEan[r.ean] = { titolo: '', autore: '', editore: '', codice_editore: '', prezzo: 0 });
+      ['titolo', 'autore', 'editore', 'codice_editore'].forEach(k => { if (!t[k] && r[k]) t[k] = String(r[k]).trim(); });
+      if (!t.prezzo && Number(r.prezzo) > 0) t.prezzo = Number(r.prezzo);
+    });
+  }
+  Object.keys(byEan).forEach(e => { if (!byEan[e].titolo) delete byEan[e]; });
+  return byEan;
+}
+
+function completaRiga(r, t){
+  ['titolo', 'autore', 'editore'].forEach(k => { if (!r[k] && t[k]) r[k] = t[k]; });
+  if (!r.prezzo && t.prezzo) r.prezzo = t.prezzo;
+}
+
+// Titoli già aggiunti in passato con dati mancanti: si completano quando si apre il lancio
+async function completaRifornimento(){
+  const lancio = state.lancio;
+  const righe = state.rifornimento.filter(r => !r.titolo || !r.autore || !r.editore || !r.prezzo);
+  if (!righe.length) return;
+  try {
+    const byEan = await cercaAnagrafica(righe.map(r => r.ean));
+    if (state.lancio !== lancio) return; // nel frattempo è stato aperto un altro lancio
+    const prima = JSON.stringify(righe);
+    righe.forEach(r => { if (byEan[r.ean]) completaRiga(r, byEan[r.ean]); });
+    if (JSON.stringify(righe) !== prima) { salva(); render(); }
+  } catch (e) { console.warn('Completamento rifornimento', e); }
+}
+
+async function aggiungiRifornimento(){
+  const letti = estraiEan($('eanRifornimento').value);
+  if (!letti.length) { toast('Nessun EAN riconosciuto (servono 13 cifre).', true); return; }
+  const nelLancio = letti.filter(e => state.righe.some(r => r.ean === e));
+  const presenti = letti.filter(e => state.rifornimento.some(r => r.ean === e));
+  const eans = letti.filter(e => !nelLancio.includes(e) && !presenti.includes(e));
+  const avvisi = [];
+  if (nelLancio.length) avvisi.push(`Già nel lancio: ${nelLancio.join(', ')}`);
+  if (presenti.length) avvisi.push(`Già aggiunti: ${presenti.join(', ')}`);
+  if (eans.length) {
+    const lancio = state.lancio;
+    let byEan;
+    try { byEan = await cercaAnagrafica(eans); } catch (e) { toast('Errore: ' + e.message, true); return; }
+    let futuri = new Set();
+    try { if (lancio) futuri = await editoriNonAncoraEntrati(lancio.vendita); } catch (e) { /* senza elenco: nessuna esclusione */ }
+    if (state.lancio !== lancio) return;
+    const scartati = eans.filter(e => byEan[e] && futuri.has(normCodEd(byEan[e].codice_editore)));
+    if (scartati.length) avvisi.push(`Non aggiunti (editore nuovo che entra più avanti): ${scartati.map(e => `${e} ${byEan[e].editore}`).join(', ')}`);
+    eans.filter(e => !scartati.includes(e) && !state.rifornimento.some(r => r.ean === e)).forEach(e => {
+      const r = { ean: e, titolo: '', autore: '', editore: '', prezzo: 0, nota: '' };
+      if (byEan[e]) completaRiga(r, byEan[e]);
+      state.rifornimento.push(r);
+    });
+    const nonTrovati = eans.filter(e => !byEan[e]);
+    if (nonTrovati.length) avvisi.push(`Non trovati in nessuna anagrafica: ${nonTrovati.join(', ')} — scrivi titolo e dati nelle note.`);
+  }
   $('eanRifornimento').value = '';
   salva(); render(); cercaCopertine(false);
-  if (nonTrovati.length) toast(`Non trovati in anagrafica titoli: ${nonTrovati.join(', ')} — compila titolo e dati a mano nelle note.`, true, 8000);
+  if (avvisi.length) toast(avvisi.join(' · '), true, 8000);
 }
 function togliRifornimento(ean){ state.rifornimento = state.rifornimento.filter(r => r.ean !== ean); salva(); render(); }
 
