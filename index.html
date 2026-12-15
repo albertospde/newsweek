@@ -531,6 +531,7 @@ function estraiEan(testo){
 
 // Dati di un titolo da tutte le anagrafiche: "titoli" ha solo i titoli dei giri e a volte è incompleta.
 // Ogni campo vuoto si completa con la fonte successiva. Le tabelle msg_* sono leggibili solo da Amministratori/Responsabili.
+// Quello che manca ancora (titoli nuovi, mai passati da giri o lanci) si chiede al portale Messaggerie.
 async function cercaAnagrafica(eans){
   const FONTI = [
     ['titoli', 'ean,titolo,autore,editore:editore_nome,codice_editore,prezzo', 'id'],
@@ -546,14 +547,41 @@ async function cercaAnagrafica(eans){
     const esiti = await Promise.all(FONTI.map(([tab, campi, ordine]) =>
       selectTutto(() => sb.from(tab).select(campi).in('ean', parte).order(ordine, { ascending: false }))
         .catch(e => { if (tab === 'titoli') throw e; console.warn('Anagrafica ' + tab, e); return []; })));
-    esiti.flat().forEach(r => {
+    const unisci = r => {
       const t = byEan[r.ean] || (byEan[r.ean] = { titolo: '', autore: '', editore: '', codice_editore: '', prezzo: 0 });
       ['titolo', 'autore', 'editore', 'codice_editore'].forEach(k => { if (!t[k] && r[k]) t[k] = String(r[k]).trim(); });
       if (!t.prezzo && Number(r.prezzo) > 0) t.prezzo = Number(r.prezzo);
-    });
+    };
+    esiti.flat().forEach(unisci);
+    const mancanti = parte.filter(e => { const t = byEan[e]; return !t || !t.titolo || !t.editore || !t.prezzo; });
+    if (mancanti.length) (await cercaPortale(mancanti)).forEach(unisci);
   }
   Object.keys(byEan).forEach(e => { if (!byEan[e].titolo) delete byEan[e]; });
   return byEan;
+}
+
+// Portale Messaggerie (utenze PDE e Service) tramite la edge function "anagrafiche-titoli", sola consultazione.
+// Riservata ad Amministratori/Responsabili: per gli altri, o se il portale non risponde, portaleErrore lo segnala.
+let portaleErrore = '';
+async function cercaPortale(eans){
+  portaleErrore = '';
+  const out = [];
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('login mancante');
+    for (let i = 0; i < eans.length; i += 50) {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/anagrafiche-titoli`, { method: 'POST', signal: AbortSignal.timeout(45000),
+        headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ azione: 'cerca', filtri: { ean: eans.slice(i, i + 50) }, pagina: 1 }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || `errore ${res.status}`);
+      if ((d.errori || []).length) portaleErrore = d.errori.join(' · ');
+      (d.titoli || []).forEach(t => out.push({ ean: String(t.ean || '').trim(), titolo: t.title || t.shortTitle || '', autore: t.author || '',
+        editore: (t.vendor && t.vendor.description) || t.publisher || '', codice_editore: (t.vendor && t.vendor.code) || '', prezzo: t.price }));
+    }
+  } catch (e) { portaleErrore = e.message || String(e); }
+  if (portaleErrore) console.warn('Portale Messaggerie', portaleErrore);
+  return out.filter(r => eans.includes(r.ean));
 }
 
 function completaRiga(r, t){
@@ -587,6 +615,7 @@ async function aggiungiRifornimento(){
   if (eans.length) {
     const lancio = state.lancio;
     let byEan;
+    toast('Cerco i dati dei titoli…');
     try { byEan = await cercaAnagrafica(eans); } catch (e) { toast('Errore: ' + e.message, true); return; }
     let futuri = new Set();
     try { if (lancio) futuri = await editoriNonAncoraEntrati(lancio.vendita); } catch (e) { /* senza elenco: nessuna esclusione */ }
@@ -599,7 +628,7 @@ async function aggiungiRifornimento(){
       state.rifornimento.push(r);
     });
     const nonTrovati = eans.filter(e => !byEan[e]);
-    if (nonTrovati.length) avvisi.push(`Non trovati in nessuna anagrafica: ${nonTrovati.join(', ')} — scrivi titolo e dati nelle note.`);
+    if (nonTrovati.length) avvisi.push(`Non trovati in nessuna anagrafica: ${nonTrovati.join(', ')} ${portaleErrore ? ` (portale Messaggerie non consultato: ${portaleErrore})` : ''} — scrivi titolo e dati nelle note.`);
   }
   $('eanRifornimento').value = '';
   salva(); render(); cercaCopertine(false);
